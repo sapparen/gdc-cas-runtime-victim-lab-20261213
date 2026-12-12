@@ -36,7 +36,7 @@ jobs:
           fi
           [[ "${pr_number}" =~ ^[0-9]+$ ]]
           author="$(gh pr view "${pr_number}" --json author --jq '.author.login')"
-          [[ "${author}" == "dependabot" || "${author}" == "dependabot[bot]" ]]
+          [[ "${author}" == "app/dependabot" || "${author}" == "dependabot" || "${author}" == "dependabot[bot]" ]]
           git fetch origin "+pull/${pr_number}/head:refs/remotes/origin/dependabot-pr"
           git checkout --detach refs/remotes/origin/dependabot-pr
           echo "PR_NUMBER=${pr_number}" >> "${GITHUB_ENV}"
