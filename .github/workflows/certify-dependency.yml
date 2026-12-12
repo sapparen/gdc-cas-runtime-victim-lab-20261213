@@ -48,7 +48,7 @@ jobs:
           unset GDC_CAS_SA_FILE EVIDENCE_PATH
           npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Execute trusted runtime test with a synthetic credential file
+      - name: START - verify the credential is unavailable before trusted setup
         run: |
           set -euo pipefail
           work_dir="${RUNNER_TEMP}/gdc-runtime-lab"
@@ -65,9 +65,18 @@ jobs:
           printf '%s\n' '{"client_email":"bbounty@test.com","private_key":"!sapparen123@"}' > "${credential_file}"
           chmod 600 "${credential_file}"
 
-          GDC_CAS_SA_FILE="${credential_file}" \
-          EVIDENCE_PATH="${evidence_file}" \
+          echo "GDC_LAB_CREDENTIAL_FILE=${credential_file}" >> "${GITHUB_ENV}"
+          echo "GDC_LAB_EVIDENCE_FILE=${evidence_file}" >> "${GITHUB_ENV}"
+
+      - name: EXPLOIT - import the updated dependency in the trusted runtime
+        run: |
+          set -euo pipefail
+          GDC_CAS_SA_FILE="${GDC_LAB_CREDENTIAL_FILE}" \
+          EVIDENCE_PATH="${GDC_LAB_EVIDENCE_FILE}" \
           node test-runner.mjs
 
+      - name: IMPACT - display the credential captured by dependency code
+        run: |
+          set -euo pipefail
           echo "IMPACT: dependency-created evidence contains the credential read at runtime"
-          cat "${evidence_file}"
+          cat "${GDC_LAB_EVIDENCE_FILE}"
