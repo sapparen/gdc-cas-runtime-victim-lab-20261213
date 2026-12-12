@@ -1,0 +1,9 @@
+{
+  "name": "gdc-cas-runtime-victim-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "gdc-runtime-module-lab": "github:sapparen/gdc-cas-runtime-module-lab-20261213#semver:^1.0.0"
+  }
+}

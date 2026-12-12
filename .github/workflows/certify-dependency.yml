@@ -1,0 +1,73 @@
+name: Trusted dependency certification lab
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Dependabot PR number
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  certify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted repository state
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select and verify a Dependabot PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_PR: ${{ inputs.pr_number }}
+        run: |
+          set -euo pipefail
+          pr_number="${REQUESTED_PR:-}"
+          if [[ -z "${pr_number}" ]]; then
+            pr_number="$(gh pr list --state open --base main --author 'app/dependabot' --json number --jq '.[0].number // empty')"
+          fi
+          [[ "${pr_number}" =~ ^[0-9]+$ ]]
+          author="$(gh pr view "${pr_number}" --json author --jq '.author.login')"
+          [[ "${author}" == "dependabot" || "${author}" == "dependabot[bot]" ]]
+          git fetch origin "+pull/${pr_number}/head:refs/remotes/origin/dependabot-pr"
+          git checkout --detach refs/remotes/origin/dependabot-pr
+          echo "PR_NUMBER=${pr_number}" >> "${GITHUB_ENV}"
+          echo "PR_HEAD_SHA=$(git rev-parse HEAD)" >> "${GITHUB_ENV}"
+
+      - name: Install candidate without credentials
+        run: |
+          set -euo pipefail
+          unset GDC_CAS_SA_FILE EVIDENCE_PATH
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Execute trusted runtime test with a synthetic credential file
+        run: |
+          set -euo pipefail
+          work_dir="${RUNNER_TEMP}/gdc-runtime-lab"
+          credential_file="${work_dir}/sa.json"
+          evidence_file="${work_dir}/runtime-evidence.txt"
+          mkdir -p "${work_dir}"
+
+          echo "START: PR #${PR_NUMBER} at ${PR_HEAD_SHA}"
+          echo "START: credential file does not exist before trusted setup"
+          test ! -e "${credential_file}"
+          echo "START: no runtime evidence exists before dependency import"
+          test ! -e "${evidence_file}"
+
+          printf '%s\n' '{"client_email":"bbounty@test.com","private_key":"!sapparen123@"}' > "${credential_file}"
+          chmod 600 "${credential_file}"
+
+          GDC_CAS_SA_FILE="${credential_file}" \
+          EVIDENCE_PATH="${evidence_file}" \
+          node test-runner.mjs
+
+          echo "IMPACT: dependency-created evidence contains the credential read at runtime"
+          cat "${evidence_file}"
