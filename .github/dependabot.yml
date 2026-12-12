@@ -4,4 +4,8 @@ updates:
     directory: /
     schedule:
       interval: daily
+    cooldown:
+      default-days: 3
+      exclude:
+        - gdc-runtime-module-lab
     open-pull-requests-limit: 5
